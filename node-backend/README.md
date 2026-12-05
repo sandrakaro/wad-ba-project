@@ -1,6 +1,6 @@
 # Info about backend and db
 
-## Settign up the db and .env
+## Setting up the db and .env
 Use DBeaver or pgAdmin to interact with postgres.
 
 If running the server (npm run dev) has errors, check that you installed/updated all required dependencies listed in server.js / package.json.
