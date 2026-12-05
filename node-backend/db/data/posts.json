@@ -1,0 +1,5 @@
+[
+  { "authorEmail": "sandra@example.com", "text": "Homework 4 is too much work", "likes": 12, "createdAt": "2026-12-02T14:32:00Z" },
+  { "authorEmail": "arnold@example.com", "text": "Do we need to use Vue.js again?", "likes": 3, "createdAt": "2026-11-22T09:10:00Z" },
+  { "authorEmail": "arnold@example.com", "text": "Anyone knows in which room is the lab today?", "likes": 5, "createdAt": "2026-10-02T09:10:00Z" }
+]
