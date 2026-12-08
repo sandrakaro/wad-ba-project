@@ -1,0 +1,26 @@
+{
+  "name": "wad-ba-project",
+  "version": "1.0.0",
+  "description": "Welcome to the BA team's Web Application Development course project.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "server": "cd node-backend && npm run start",
+    "build": "cd vue-app && npm run build",
+    "serve": "cd node-backend && npm run dev",
+    "client": "cd vue-app && npm run dev"
+  },
+
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sandrakaro/wad-ba-project.git"
+  },
+
+  "keywords": [],
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/sandrakaro/wad-ba-project/issues"
+  },
+
+  "homepage": "https://github.com/sandrakaro/wad-ba-project#readme"
+}

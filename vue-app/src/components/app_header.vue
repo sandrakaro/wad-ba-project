@@ -70,6 +70,9 @@ const profileIcon = asset('res/images/profile.png')
         <!-- Just a vertical line to separate the two links. -->
         <span class="divider">|</span>
         <RouterLink to="/signup" class="nav-link">Sign up</RouterLink>
+        
+        <span class="divider">|</span>
+        <RouterLink to="/contactus" class="nav-link">Contact us</RouterLink>
 
       </div>
 
