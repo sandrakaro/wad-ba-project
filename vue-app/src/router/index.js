@@ -15,6 +15,7 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import HomeView from '../views/home_view.vue'
 import SignupView from '../views/signup_view.vue'
+import ContactUsView from '../views/contactus_view.vue'
 
 const router = createRouter({
   /**
@@ -34,7 +35,8 @@ const router = createRouter({
   history: createWebHashHistory(import.meta.env.BASE_URL),
   routes: [
     { path: '/', name: 'home', component: HomeView },
-    { path: '/signup', name: 'signup', component: SignupView }
+    { path: '/signup', name: 'signup', component: SignupView },
+    { path: '/contactus', name: 'contactus', component: ContactUsView }
   ]
 })
 

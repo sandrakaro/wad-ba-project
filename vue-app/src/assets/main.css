@@ -615,6 +615,24 @@ which it will, because it lists several failed conditions.
     white-space: pre-line; /* Allows newline characters (\n) between the errors for better displaying */
 }
 
+.contactus-page {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    padding: 40px 20px;
+    h1 {
+        margin-bottom: 2rem;
+    }
+    ul {
+        display: flex;
+        flex-direction: column;
+        list-style-type: none;
+        li {
+        margin-bottom: 1rem;
+        }
+    }
+}
+
 /*Responsive layout for mobile devices
 @media (max-width) -- Apllies an enclosed styling rule when screen
 viewport width drops down to 768 pixels or narrower

@@ -59,7 +59,7 @@ const passwordErrors = computed(() => {
    * the test function takes the preceding regex and returns true if the string matches it.
    * the / / backslashes are compulsory around regex, they are just a delimiter like " " quotes for strings.
    * here we check if any capital letter from any world alphabet is in the password (ÕÄÖÜ included).
-   * \p{Lu} is a unicode category that peans Letter uppercase. \p is the unicode escape character,
+   * \p{Lu} is a unicode category that means Letter uppercase. \p is the unicode escape character,
    * flag u is compulsory for unicode regex.
    * */
 
@@ -71,7 +71,8 @@ const passwordErrors = computed(() => {
    * we go through the whole password, match all lowercase alphabetic characters and put them in an array.
    * if there are none, then lowercaseChars would be null, so we add "or empty array" (|| []) to avoid
    * errors when checking the array's length in case no characters matched.
-   * the type of lowercaseChars is array and the type of it's elements is string.
+   * the type of lowercaseChars is array and the type of its elements is string.
+   * g in /\p{Ll}/gu means global – keep searching after the first match.
   */
   const lowercaseChars = form.password.match(/\p{Ll}/gu) || []
   if (lowercaseChars.length < 2) {
@@ -81,6 +82,9 @@ const passwordErrors = computed(() => {
   if (!(/\d/.test(form.password))) {
     errors.push('Password must contain at least one numeric value.')
   }
+  /**
+   * ^ means "start of string" and $ means "end of string".
+   */
   if (!(/^\p{Lu}/u).test(form.password)) {
     errors.push('Password must start with an uppercase letter.')
   }
