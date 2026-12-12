@@ -671,3 +671,73 @@ feed -- Expands post feed column to 100% of the phone screen width.
         width: auto;
     }
 }
+
+/*
+auth-actions -- the row holding Login, "Or" and Signup, like Figure 1b.
+display -- flex row.
+align-items -- keeps the three items on one vertical axis.
+justify-content -- centers them inside the card.
+gap -- space between the three items.
+*/
+.auth-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+}
+
+/*
+signup-btn--link -- RouterLink renders an <a>, so it needs the button look but
+must not be underlined like a normal link.
+text-decoration -- removes the underline the browser adds to links.
+color -- same as the page text so it matches the Login button.
+line-height -- 1.2 instead of the default, so the pill is the same height as the
+<button> next to it. Without it the anchor's taller line box makes the two pills
+different heights.
+*/
+.signup-btn--link {
+    text-decoration: none;
+    color: #2c3531;
+    line-height: 1.2;
+}
+
+/*
+feed-actions -- the row holding "Add post" and "Delete all" under the feed (Figure 2).
+display -- flex row.
+justify-content -- space-between pushes one to the left edge and one to the right,
+like Figure 2.
+*/
+.feed-actions {
+    display: flex;
+    justify-content: space-between;
+}
+
+/*
+form-title -- Targets the "Add Post" and "A Post" headings inside the cards
+(Figures 3 and 4).
+text-align -- centers the title over the form rows, like the figures.
+font-size -- slightly larger than the form text but not a full page heading, so it
+fits inside the card.
+margin-bottom -- overrides the reset at the top of this file. Without it the title
+sits flush against the first row, because * { margin: 0 } removed the browser default.
+*/
+.form-title {
+    text-align: center;
+    font-size: 1.15rem;
+    margin-bottom: 6px;
+}
+
+/*
+post-link -- Targets the RouterLink that wraps a whole post card in post_item.vue.
+text-decoration -- removes the underline the browser adds to every <a>. Without this
+every post card would be underlined.
+color -- inherit, so the post text keeps the page's text colour instead of turning
+link-blue.
+display -- block, so the anchor behaves like a block element and the card inside it
+takes the full feed width. An inline <a> would shrink-wrap the card.
+*/
+.post-link {
+    text-decoration: none;
+    color: inherit;
+    display: block;
+}

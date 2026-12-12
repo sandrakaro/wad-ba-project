@@ -17,7 +17,6 @@
 
 import { computed } from 'vue'
 import { useStore } from 'vuex'
-import { asset } from '../utils/assets'
 
 /**
  * defineProps declares what the parent is allowed to pass in. postId is required
@@ -76,68 +75,33 @@ const formattedDate = computed(() =>
   })
 )
 
-/**
- * (Task 4.2 - like button)
- *
- * The component must never do post.value.likes++ itself. State may only be changed
- * inside a mutation, so it goes through dispatch to the store.
- */
- const onLike = () => {
-  store.dispatch('likePost', props.postId)
-}
 </script>
 
 <template>
+  <!--
+    TODO: this should link to the "a post" "page". It is a plain path and not a
+    named route on purpose. RouterLink THROWS when a named route is missing, and
+    because that happens during render, the feed renders empty with only a console
+    error. A plain path only logs a warning.
 
-  <!-- article.post, and the header must be a DIRECT child of it. main.css uses
-       the child combinator article > header, so wrapping it in another element
-       would silently drop the green header bar. -->
-
-  <article class="post">
-    <header class="post-header">
-        
-      <!-- :src with the colon means "bind this to a javascript expression". The
-           asset() helper puts the deployment prefix in front of the path from
-           posts.json. Without the colon the browser would literally request a file
-           called asset(post.author.avatar). -->
-           
-      <img
-        :src="asset(post.author.avatar)"
-        :alt="post.author.name + ' avatar'"
-        class="author-avatar"
-      />
-      <span class="post-date">{{ formattedDate }}</span>
-    </header>
-
-    <div class="post-content">
-      <!-- v-if replaces the if (post.image) check from Homework 2. For a text
-           only post the <img> is never created at all, it is not just hidden.
-
-           We must never render an <img> with an empty src: the browser treats
-           src="" as a request for the page itself and fires a second page load.
-           That is why posts without an image have null, not "". -->
-      <img
-        v-if="post.image"
-        :src="asset(post.image)"
-        :alt="post.imageAlt"
-        class="post-image"
-      />
-      <!-- {{ }} escapes its content, so this is as safe as textContent was in
-           Homework 2. The post text comes from an external file, so innerHTML
-           would be a way to run whatever markup someone put in there. -->
-      <p class="post-text">{{ post.text }}</p>
-    </div>
-
-    <!-- This footer has to stay AFTER the header as a sibling, because main.css
-         styles it with the general sibling selector article > header ~ footer. -->
-    <footer class="post-footer">
-      <!-- (Task 4.2 - like button): -->
-      <button type="button" class="like-btn" aria-label="Like post" @click="onLike">
-        👍
-      </button>
-      <!-- The count comes straight from the store, so it updates by itself as
-           soon as a mutation changes post.likes. -->
-      <span class="like-count">{{ post.likes }} likes</span>
-    </footer>
-  </article>
+    RouterLink wraps the whole card, so the entire post is the click target. It
+    renders an <a>, which also makes it keyboard-focusable and right-clickable for
+    free, an @click on the <article> would not be reachable by keyboard at all.
+  -->
+  <RouterLink :to="'/posts/' + post.id" class="post-link">
+    <article class="post">
+      <header class="post-header">
+        <!-- created_ts comes from postgres as an ISO string. formattedDate below
+        turns it into "Dec 2, 2026". -->
+        <span class="post-date">{{ formattedDate }}</span>
+      </header>
+      <div class="post-content">
+        <!-- {{ }} escapes its content, so this is as safe as textContent was in
+          Homework 2. Post text comes from the database, so it is untrusted
+        input; innerHTML would execute any markup someone stored. -->
+        <p class="post-text">{{ post.text }}</p>
+      </div>
+    </article>
+  </RouterLink>
 </template>
+

@@ -21,7 +21,7 @@
  * swap the local json for a real api call later without touching a component.
 */
 import { createStore } from 'vuex'
-import seedPosts from '../data/posts.json'
+import { request } from '../api'
 
 export default createStore({
 
@@ -33,23 +33,28 @@ export default createStore({
    * own fresh object. A plain object literal would be shared module state, which
    * causes bugs in tests and in server side rendering where two apps would end up
    * editing the same array.
-   */
+  */
   state: () => ({
-
     /**
-     * The posts come from src/data/posts.json, which is imported at the top of
-     * this file. Because it is a real import, Vite reads the json at build time,
-     * inlines it into the bundle and validates it. No fetch, no loading state and
-     * no network error to handle, which is why we went this way instead of
-     * fetching the file at runtime like in Homework 2.
+     * The posts are no longer imported from a json file: they come from the
+     * database through the API. The array starts empty and fetchPosts fills it.
      *
-     * We map over the array and spread each post into a new object. This is a
-     * shallow copy on purpose. Pressing like changes post.likes, which is a
-     * top-level field, so a shallow copy is enough to keep the store's copy
-     * separate from the imported module object. If we ever changed something
-     * nested like post.author.name we would need a deep copy instead.
+     * This is the one place where Homework 4 changes the data flow. In Homework 3
+     * the data was baked into the bundle at build time, now it arrives at runtime,
+     * so there is a loading state and a possible network error to handle.
     */
-    posts: seedPosts.map(post => ({ ...post }))
+    posts: [],
+    /**
+     * The token is read back from localStorage so a page refresh does not log you
+     * out. A JWT is stateless, the server keeps no session, so the client must
+     * keep the token itself.
+     *
+     * localStorage.getItem returns null when the key is missing, which is exactly
+     * the "not logged in" value. JSON.parse of a missing key would throw, so we
+     * fall back to the string 'null' first.
+    */
+    token: localStorage.getItem('token') || null,
+    user: JSON.parse(localStorage.getItem('user') || 'null')
   }),
 
   /**
@@ -76,7 +81,21 @@ export default createStore({
      *
      * It is basically "SELECT * FROM posts WHERE id = ?".
     */
-    postById: state => id => state.posts.find(post => post.id === id)
+    postById: state => id => state.posts.find(post => post.id === id),
+
+     /**
+     * isLoggedIn is what the router guard and the templates check. !! turns null
+     * into false and a token string into true.
+     *
+     * It deliberately does NOT verify the token. That is the backend's job: the
+     * guard only decides which page to show. A tampered token passes this getter
+     * and then gets a 401 from every protected endpoint, which is the correct
+     * outcome, no data leaks.
+     */
+    isLoggedIn: state => !!state.token,
+    // The logged in user's { id, email }, from the login/signup response.
+    authUser: state => state.user
+
   },
 
   /**
@@ -117,7 +136,35 @@ export default createStore({
         post.likes = 0;
         post.isLiked = false;
       });
-    }
+    },
+
+    /**
+     * ### Homework 4: auth mutations ###
+     * Same rules as above: synchronous, and the only place these fields change.
+     * These are Arnold's, rows 1 and 5.
+    */
+    SET_AUTH(state, { token, user }) {
+      state.token = token
+      state.user = user
+    },
+
+    CLEAR_AUTH(state) {
+      state.token = null
+      state.user = null
+    },
+
+    /**
+     * SET_POSTS is row 5a, the home page filling the feed.
+     * It REPLACES the whole array, which is right for a full refetch of the feed.
+    */
+    SET_POSTS(state, posts) {
+      state.posts = posts
+    },
+
+    // TODO: the mutations for the add post "page" and the "a post" "page" go
+    // here. The add post "page" has to add one post. The "a post" "page" has to
+    // fetch one post, update it and delete it.
+
   },
 
   /**
@@ -138,6 +185,53 @@ export default createStore({
     },
     resetLikes({ commit }) {
       commit('resetAllLikes');
+    },
+    
+
+    /**
+     * ### Homework 4: actions that actually do async work ###
+     *
+     * This is where the action layer finally earns its keep. In Homework 3 each
+     * action only committed a mutation, which looked like a pointless extra step.
+     * Now fetch() lives here, and the components still call dispatch() with the
+     * same style of name and never learn that HTTP exists.
+    */
+
+    // Signup and login do the same thing to the store: save the token and user.
+    // They are separate actions only because they call different endpoints.
+    async signup({ commit }, credentials) {
+      const data = await request('/auth/signup', { method: 'POST', body: credentials })
+      commit('SET_AUTH', data)
+      localStorage.setItem('token', data.token)
+      localStorage.setItem('user', JSON.stringify(data.user))
+    },
+
+    async login({ commit }, credentials) {
+      const data = await request('/auth/login', { method: 'POST', body: credentials })
+      commit('SET_AUTH', data)
+      localStorage.setItem('token', data.token)
+      localStorage.setItem('user', JSON.stringify(data.user))
+    },
+
+    logout({ commit }) {
+      commit('CLEAR_AUTH')
+      // localStorage must be cleared by hand: it is not part of Vuex state, so
+      // CLEAR_AUTH cannot reach it. Forget this and a refresh logs you back in.
+      localStorage.removeItem('token')
+      localStorage.removeItem('user')
+    },
+
+    /**
+     * Fetches every post, row 5a. The home page calls this on mount.
+     */
+    async fetchPosts({ commit, state }) {
+      const posts = await request('/posts', { token: state.token })
+      commit('SET_POSTS', posts)
     }
+
+    // TODO: the actions for the add post "page" and the "a post" "page" go
+    // here. The add post "page" has to create one post. The "a post" "page" has
+    // to fetch one post, update it and delete it.
+
   }
 })

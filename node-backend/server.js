@@ -10,6 +10,9 @@ const cors = require('cors');
 require('dotenv').config();
 const { Pool } = require('pg');
 
+// Required modules for JWT authentication (npm install jsonwebtoken)
+const jwt = require('jsonwebtoken');
+
 // Required modules for password hashing (no install needed)
 const crypto = require('crypto');
 const { promisify } = require('util');
@@ -32,6 +35,13 @@ app.use(cors());
 app.use(express.json());
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
+// Fail fast if the JWT secret is missing. Without it jwt.sign() throws a confusing
+// error on the first signup, long after startup.
+if (!process.env.JWT_SECRET) {
+  console.error('JWT_SECRET is missing from .env');
+  process.exit(1);
+}
+
 
 //------------------- Step 3: Functions -------------------
 
@@ -52,6 +62,27 @@ async function verifyPassword(password, stored) {
   const [salt, hash] = stored.split(':');
   const key = await scrypt(password, salt, 64);
   return crypto.timingSafeEqual(Buffer.from(hash, 'hex'), key);
+}
+
+// authenticateToken is Express middleware: it runs BEFORE the handler of every
+// protected route. It either calls next() (request continues) or answers 401 itself.
+// This is the real security layer. The Vue route guard only hides pages in the
+// browser. Anyone can call this API with curl, so the check must live here too.
+function authenticateToken(req, res, next) {
+  // Standard format: "Authorization: Bearer <token>".
+  const header = req.headers.authorization || '';
+  const [scheme, token] = header.split(' ');
+  if (scheme !== 'Bearer' || !token) {
+    return res.status(401).json({ error: 'Missing or malformed Authorization header' });
+  }
+  try {
+    // verify() checks the signature AND the exp claim.
+    // The payload we signed at login comes back as req.user = { id, email, iat, exp }.
+    req.user = jwt.verify(token, process.env.JWT_SECRET);
+    next();
+  } catch (err) {
+    return res.status(401).json({ error: 'Invalid or expired token' });
+  }
 }
 
 // Function to seed the database with example data (from ./db/data) if the db is empty
@@ -91,7 +122,213 @@ async function seedDatabase() {
 // routes go here with a slash (signup, login, posts CRUD)
 // example with health:
 app.get('/health', (req, res) => res.json({ ok: true }));
-//  Handling HTTP requests code will go here  
+
+// POST /auth/signup, register a new user and return a JWT.
+// The homework: check whether the user exists, if not insert, create a JWT, return it.
+app.post('/auth/signup', async (req, res) => {
+  
+  const { email, password } = req.body || {};
+  
+  if (!email || !password) {
+    return res.status(400).json({ error: 'Email and password are required' });
+  }
+
+  // UNIQUE on users.email already blocks duplicates, but we check first so we can
+  // answer with a readable 409 instead of a raw postgres constraint error.
+  const existing = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
+
+  if (existing.rowCount > 0) {
+    return res.status(409).json({ error: 'A user with this email already exists' });
+  }
+
+  // The schema requires full_name NOT NULL, but the signup form only asks for email
+  // and password. We derive a display name from the email local part.
+  const fullName = email.split('@')[0];
+  
+  const inserted = await pool.query(
+    'INSERT INTO users (full_name, email, password_hash) VALUES ($1, $2, $3) RETURNING id, email',
+    [fullName, email, await hashPassword(password)]
+  );
+
+  const user = inserted.rows[0];
+
+  // A JWT payload is only base64. Due to this everyone can read it. Never put the password
+  // or the hash in here!
+  const token = jwt.sign({ id: user.id, email: user.email }, process.env.JWT_SECRET, {
+    expiresIn: '1h'
+  });
+
+  res.status(201).json({ token, user });
+
+});
+
+// POST /auth/login, check the credentials and return a JWT.
+app.post('/auth/login', async (req, res) => {
+
+  const { email, password } = req.body || {};
+
+  if (!email || !password) {
+    return res.status(400).json({ error: 'Email and password are required' });
+  }
+
+  const { rows } = await pool.query(
+    'SELECT id, email, password_hash FROM users WHERE email = $1',
+    [email]
+  );
+
+  // Same message for "no such user" and "wrong password" on purpose: telling them
+  // apart would let an attacker discover which emails are registered!
+  
+  if (rows.length === 0) {
+    return res.status(401).json({ error: 'Invalid email or password' });
+  }
+
+  let ok = false;
+
+  try {
+    ok = await verifyPassword(password, rows[0].password_hash);
+  } catch (err) {
+    // timingSafeEqual throws when the buffers differ in length, which happens if
+    // the stored hash is malformed. Treat that as "wrong password", not a crash.
+    ok = false;
+  }
+
+  if (!ok) {
+    return res.status(401).json({ error: 'Invalid email or password' });
+  }
+
+  const token = jwt.sign({ id: rows[0].id, email: rows[0].email }, process.env.JWT_SECRET, {
+    expiresIn: '1h'
+  });
+
+  res.json({ token, user: { id: rows[0].id, email: rows[0].email } });
+
+});
+
+// ------------------- Posts CRUD -------------------
+// Every route below is protected: without a valid Bearer token the middleware
+// answers 401 and the handler never runs.
+// GET /posts, all posts, newest first.
+// The aliases matter: the Vue side reads post.text and post.createdAt, so aliasing
+// here keeps the database columns snake_case and the browser camelCase, with no
+// renaming logic in between.
+app.get('/posts', authenticateToken, async (req, res) => {
+
+  const { rows } = await pool.query(
+    `SELECT p.id,
+            p.post_text  AS text,
+            p.created_ts AS "createdAt",
+            p.likes,
+            p.author_id  AS "authorId",
+            u.email      AS "authorEmail"
+       FROM posts p
+       JOIN users u ON u.id = p.author_id
+      ORDER BY p.created_ts DESC`
+  );
+
+  res.json(rows);
+
+});
+
+// GET /posts/:id, one post, needed by the "a post" page.
+app.get('/posts/:id', authenticateToken, async (req, res) => {
+
+  const id = Number(req.params.id);
+
+  if (!Number.isInteger(id)) {
+    return res.status(400).json({ error: 'Post id must be an integer' });
+  }
+
+  const { rows } = await pool.query(
+    `SELECT p.id, p.post_text AS text, p.created_ts AS "createdAt", p.likes,
+            p.author_id AS "authorId", u.email AS "authorEmail"
+       FROM posts p JOIN users u ON u.id = p.author_id
+      WHERE p.id = $1`,
+    [id]
+  );
+
+  if (rows.length === 0) return res.status(404).json({ error: 'Post not found' });
+
+  res.json(rows[0]);
+
+});
+
+// POST /posts, create a post. The author comes from the token, never from the
+// body, otherwise anyone could post as somebody else.
+app.post('/posts', authenticateToken, async (req, res) => {
+
+  const { text } = req.body || {};
+
+  if (typeof text !== 'string' || !text.trim()) {
+    return res.status(400).json({ error: 'Post body is required' });
+  }
+
+  // created_ts is NOT passed: the column has DEFAULT now(), so the database stamps
+  // the date itself. That is why the add post page only sends the body.
+  const { rows } = await pool.query(
+    `INSERT INTO posts (author_id, post_text)
+     VALUES ($1, $2)
+     RETURNING id, post_text AS text, created_ts AS "createdAt", likes,
+               author_id AS "authorId"`,
+    [req.user.id, text.trim()]
+  );
+
+  res.status(201).json(rows[0]);
+
+});
+
+// PUT /posts/:id, update the body of one post.
+app.put('/posts/:id', authenticateToken, async (req, res) => {
+
+  const id = Number(req.params.id);
+  const { text } = req.body || {};
+
+  if (!Number.isInteger(id)) {
+    return res.status(400).json({ error: 'Post id must be an integer' });
+  }
+
+  if (typeof text !== 'string' || !text.trim()) {
+    return res.status(400).json({ error: 'Post body is required' });
+  }
+
+  const { rows } = await pool.query(
+    `UPDATE posts SET post_text = $1
+      WHERE id = $2
+      RETURNING id, post_text AS text, created_ts AS "createdAt", likes,
+                author_id AS "authorId"`,
+    [text.trim(), id]
+  );
+
+  if (rows.length === 0) return res.status(404).json({ error: 'Post not found' });
+
+  res.json(rows[0]);
+
+});
+
+// DELETE /posts/:id, delete one post.
+app.delete('/posts/:id', authenticateToken, async (req, res) => {
+
+  const id = Number(req.params.id);
+
+  if (!Number.isInteger(id)) {
+    return res.status(400).json({ error: 'Post id must be an integer' });
+  }
+
+  const { rowCount } = await pool.query('DELETE FROM posts WHERE id = $1', [id]);
+  if (rowCount === 0) return res.status(404).json({ error: 'Post not found' });
+
+  res.status(204).end(); // 204 = success, no body
+
+});
+
+// DELETE /posts, delete ALL posts (home page "delete all" button).
+app.delete('/posts', authenticateToken, async (req, res) => {
+
+  await pool.query('DELETE FROM posts');
+
+  res.status(204).end();
+
+});
 
 
 //------------------- Step 5: Starting the database and server -------------------

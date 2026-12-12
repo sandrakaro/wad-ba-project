@@ -9,6 +9,8 @@
 
 import { ref, onMounted, onUnmounted } from 'vue'
 import { asset } from '../utils/assets'
+import { useStore } from 'vuex'
+import { useRouter } from 'vue-router'
 
 /**
  * ### The dropdown menu ###
@@ -50,6 +52,23 @@ onUnmounted(() => {
  * work on GitHub Pages where the app is served from a subpath instead of "/".
  */
 const profileIcon = asset('res/images/profile.png')
+
+/**
+ * Task 5c: logout from the header dropdown.
+ *
+ * The header is outside <RouterView>, so it is mounted once and survives every
+ * navigation, which is exactly why it needs the router here. Without the push,
+ * logging out would clear the token but leave the user staring at the home page
+ * until they click something.
+ */
+const store = useStore()
+const router = useRouter()
+
+function onLogout() {
+store.dispatch('logout')
+router.push({ name: 'login' })
+}
+
 </script>
 
 <template>
@@ -58,18 +77,21 @@ const profileIcon = asset('res/images/profile.png')
       <div class="nav-links">
 
         <!-- RouterLink and NOT <a href>. A plain <a href> would make the browser
-             request a new document, which reloads the whole app. RouterLink
-             intercepts the click and asks the router to swap the view instead, so
-             the page never reloads and state like the like counts survives.
+        request a new document, which reloads the whole app. RouterLink
+        intercepts the click and asks the router to swap the view instead, so
+        the page never reloads and state like the like counts survives.
 
-             It also adds the classes router-link-active and
-             router-link-exact-active by itself, which we can style to show which
-             page we are on. No javascript needed for that. -->
+        It also adds the classes router-link-active and
+        router-link-exact-active by itself, which we can style to show which
+        page we are on. No javascript needed for that. -->
         <RouterLink to="/" class="nav-link">Home</RouterLink>
 
         <!-- Just a vertical line to separate the two links. -->
         <span class="divider">|</span>
-        <RouterLink to="/signup" class="nav-link">Sign up</RouterLink>
+        <!-- v-if, not CSS: when logged in the login page is unreachable anyway
+        (the guard redirects), so showing the link would be a dead end. -->
+        <RouterLink v-if="!store.getters.isLoggedIn" to="/login" class="nav-link">Login</RouterLink>
+        <RouterLink v-else to="/signup" class="nav-link">Sign up</RouterLink>
         
         <span class="divider">|</span>
         <RouterLink to="/contactus" class="nav-link">Contact us</RouterLink>
@@ -95,7 +117,9 @@ const profileIcon = asset('res/images/profile.png')
 
           <a href="#">john.doe@ut.ee</a>
 
-          <RouterLink to="/signup">logout</RouterLink>
+          <!-- A real handler now, not a link to the signup page. .prevent stops
+          the href="#" from jumping to the top of the page. -->
+          <a href="#" @click.prevent="onLogout">logout</a>
 
         </div>
       </div>

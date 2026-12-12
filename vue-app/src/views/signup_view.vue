@@ -9,6 +9,9 @@
  */
 import { reactive } from 'vue'
 import { computed } from 'vue'
+import { ref } from 'vue'
+import { useStore } from 'vuex'
+import { useRouter } from 'vue-router'
 
 /**
  * ### The form state ###
@@ -36,8 +39,39 @@ const form = reactive({
  * message listing the failed conditions has to be rendered.
  * The console.log below is only a placeholder so we can see the values arrive.
 */
-function onSubmit() {
-  console.log('signup', form.email, form.password)
+
+const store = useStore()
+const router = useRouter()
+const errorMessage = ref('')
+const isSubmitting = ref(false)
+
+/**
+ * Sends the credentials to the backend (row 3 of the task table).
+ *
+ * The backend checks whether the email already exists, inserts the user with a
+ * scrypt hash if it does not, then returns a JWT. Because signup returns a token,
+ * the user is logged in immediately - no separate login step needed.
+*/
+
+async function onSubmit() {
+
+  // The button is disabled while there are errors, but pressing Enter inside a
+  // field can still submit the form, so check again. Never trust the UI alone.
+  if (passwordErrors.value.length > 0) return
+  errorMessage.value = ''
+  isSubmitting.value = true
+  
+  try {
+    // An explicit field list, not { ...form }: it makes it obvious that the email
+    // and password are the only things leaving the browser.
+    await store.dispatch('signup', { email: form.email, password: form.password })
+    await router.push({ name: 'home' })
+  } catch (err) {
+    // "A user with this email already exists" arrives here from the 409 response.
+    errorMessage.value = err.message
+  } finally {
+    isSubmitting.value = false
+  }
 }
 
 /**
@@ -137,15 +171,25 @@ const passwordErrors = computed(() => {
       </div>
 
       <!-- TASK 6: the validation message <p> goes right here, inside the
-           form, above the button. The .password-error class is already styled in
-           main.css, so it only needs the markup and the computed that produces the
-           list of failed conditions. The homework wants every failed condition
-           listed, not just "invalid". -->
+        form, above the button. The .password-error class is already styled in
+        main.css, so it only needs the markup and the computed that produces the
+        list of failed conditions. The homework wants every failed condition
+        listed, not just "invalid". -->
       <p class="password-error" v-if="form.password && passwordErrors.length">
-        {{'The password is not valid –\n' + '* ' + passwordErrors.join('\n * ') }}
+      {{'The password is not valid –\n' + '* ' + passwordErrors.join('\n * ') }}
       </p>
-      <!--button is diabled if at least one error is present in the password-->
-      <button type="submit" class="signup-btn" :disabled="passwordErrors.length>0">Signup</button>
+
+      <!-- The server's error, e.g. "A user with this email already exists".
+        Separate from the validation message above: that one is client-side
+        password rules, this one is a backend response. -->
+      <p class="password-error" v-if="errorMessage">{{ errorMessage }}</p>
+
+      <!-- Disabled while there is a validation error OR a request is in flight,
+        so a double click cannot create two accounts. -->
+      <button type="submit" class="signup-btn" :disabled="passwordErrors.length > 0 || isSubmitting">
+        {{ isSubmitting ? 'Signing up...' : 'Signup' }}
+      </button>
+      
     </form>
   </main>
 </template>
