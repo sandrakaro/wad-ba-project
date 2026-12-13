@@ -19,8 +19,5 @@
   "bugs": {
     "url": "https://github.com/sandrakaro/wad-ba-project/issues"
   },
-  "homepage": "https://github.com/sandrakaro/wad-ba-project#readme",
-  "dependencies": {
-    "jsonwebtoken": "^9.0.3"
-  }
+  "homepage": "https://github.com/sandrakaro/wad-ba-project#readme"
 }
