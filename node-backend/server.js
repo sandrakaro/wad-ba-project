@@ -116,6 +116,33 @@ async function seedDatabase() {
   console.log('Database seeded with example data');
 }
 
+async function reseedPosts() {
+    const { rows } = await pool.query(
+    'SELECT (SELECT count(*) FROM users) AS u, (SELECT count(*) FROM posts) AS p'
+  );
+  if (Number(rows[0].u) === 0 || Number(rows[0].p) > 0) return false; // make sure users already exist, but posts are empty, otherwise return false
+  // NB count(*) returns a string in postgres so we convert to number before checks
+
+  // Requirements here, because we don't need them if we already have data in the db
+  const posts = require('./db/data/posts.json');
+
+  // find all users in the db and create a map with email as the key and id as the value
+  const { rows: users } = await pool.query('SELECT id, email FROM users AS u');
+  const ids = Object.fromEntries(users.map(u => [u.email, u.id]));
+
+
+  for (const p of posts) {
+    if (!ids[p.authorEmail]) throw new Error('Unknown author email: ' + p.authorEmail); // in case a user was deleted (although we don't have an endpoint for that)
+    await pool.query(
+      'INSERT INTO posts (author_id, post_text, likes, created_ts) VALUES ($1, $2, $3, $4)',
+      [ids[p.authorEmail], p.text, p.likes ?? 0, p.createdAt]
+    );
+  }
+
+  console.log('Database posts table reseeded with example data');
+  return true; // if reseeding was successful
+}
+
 
 // ------------------- Step 4: Routes -------------------
 
@@ -324,10 +351,26 @@ app.delete('/posts/:id', authenticateToken, async (req, res) => {
 // DELETE /posts, delete ALL posts (home page "delete all" button).
 app.delete('/posts', authenticateToken, async (req, res) => {
 
-  await pool.query('DELETE FROM posts');
+  await pool.query('TRUNCATE posts RESTART IDENTITY CASCADE'); // we don't need delete all, since we don't need to rollback, and truncate is faster
+  // cascade means if we create any dependent tables (e.g. comments), we delete those too
+  // restarts identity starts posting from index 1 again
 
   res.status(204).end();
 
+});
+
+// POST /posts/reseed, restore default posts (home page "restore default posts" button).
+app.post('/posts/reseed', authenticateToken, async (req, res) => {
+  try {
+    const seeded = await reseedPosts();
+    if (!seeded) {
+      return res.status(409).json({ error: 'Posts table is not empty or author user not found' }); // posts already exist (or user was deleted)
+    }
+    res.status(201).json({ message: 'Default posts restored' });
+  } catch (err) {
+    console.error('Reseed failed:', err);
+    res.status(500).json({ error: 'Failed to restore default posts' });
+  }
 });
 
 
