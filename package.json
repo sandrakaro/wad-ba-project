@@ -10,17 +10,17 @@
     "dev:server": "cd node-backend && npm run dev",
     "dev:client": "cd vue-app && npm run dev"
   },
-
   "repository": {
     "type": "git",
     "url": "git+https://github.com/sandrakaro/wad-ba-project.git"
   },
-
   "keywords": [],
   "type": "commonjs",
   "bugs": {
     "url": "https://github.com/sandrakaro/wad-ba-project/issues"
   },
-
-  "homepage": "https://github.com/sandrakaro/wad-ba-project#readme"
+  "homepage": "https://github.com/sandrakaro/wad-ba-project#readme",
+  "dependencies": {
+    "jsonwebtoken": "^9.0.3"
+  }
 }

@@ -138,6 +138,10 @@ export default createStore({
       });
     },
 
+    DELETE_ALL_POSTS(state) {
+        state.posts = [];
+    },
+
     /**
      * ### Homework 4: auth mutations ###
      * Same rules as above: synchronous, and the only place these fields change.
@@ -227,7 +231,18 @@ export default createStore({
     async fetchPosts({ commit, state }) {
       const posts = await request('/posts', { token: state.token })
       commit('SET_POSTS', posts)
-    }
+    },
+
+    async deleteAllPosts({ commit, state }) {
+        await request('/posts', { method: 'DELETE', token: state.token })
+        commit('DELETE_ALL_POSTS')
+    },
+
+    async reseedPosts({ commit, state }) {
+        await request('/posts/reseed', { method: 'POST', token: state.token })
+        const posts = await request('/posts', { token: state.token })
+        commit('SET_POSTS', posts)
+    },
 
     // TODO: the actions for the add post "page" and the "a post" "page" go
     // here. The add post "page" has to create one post. The "a post" "page" has

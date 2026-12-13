@@ -53,8 +53,14 @@ function onAddPost() {
 
 // TODO: the delete all button. It needs the action before it can empty the feed.
 function onDeleteAll() {
+ store.dispatch('deleteAllPosts')
+}
+
+function onReseedPosts() {
+  store.dispatch('reseedPosts') 
 }
 </script>
+
 <template>
   <!-- The same three column layout as Homework 2: two empty sidebars and the feed
        in the middle. main.css gives the sidebars flex 1 and the feed flex 2, so the
@@ -79,7 +85,8 @@ function onDeleteAll() {
       <!-- Figure 2 puts these two at the bottom, one left and one right. -->
       <div class="feed-actions">
         <button type="button" class="reset-likes-btn" @click="onAddPost">Add post</button>
-        <button type="button" class="reset-likes-btn" @click="onDeleteAll">Delete all</button>
+        <button v-if="posts.length>0" type="button" class="reset-likes-btn" @click="onDeleteAll">Delete all</button>
+        <button v-else type="button" class="reset-likes-btn" @click="onReseedPosts">Reset default posts</button>
       </div>
     </main>
 
