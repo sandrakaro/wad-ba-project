@@ -17,6 +17,7 @@ import HomeView from '../views/home_view.vue'
 import SignupView from '../views/signup_view.vue'
 import ContactUsView from '../views/contactus_view.vue'
 import LoginView from '../views/login_view.vue'
+import AddPostView from '../views/addpost_view.vue'
 import store from '../store'
 
 const router = createRouter({
@@ -44,9 +45,7 @@ const router = createRouter({
     { path: '/login', name: 'login', component: LoginView, meta: { guestOnly: true } },
     { path: '/signup', name: 'signup', component: SignupView, meta: { guestOnly: true } },
     { path: '/contactus', name: 'contactus', component: ContactUsView },
-
-    // TODO: the route for the add post "page" goes here. It has to carry
-    // requiresAuth, so a logged out user cannot reach it.
+    { path: '/addpost', name: 'addpost', component: AddPostView, meta: { requiresAuth: true } }, // the route for the add post "page". It has to carry requiresAuth, so a logged out user cannot reach it.
 
     // TODO: the "a post" "page" route goes here. That page has to fetch one
     // post from the database, and it has to carry an update button and a deletes

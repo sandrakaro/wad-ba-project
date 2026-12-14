@@ -536,6 +536,9 @@ max-width -- Caps how wide the card grows on a desktop screen.
     gap: 18px;
     width: 100%;
     max-width: 420px;
+    h1 {
+        text-align: center;
+    }
 }
 
 /*
@@ -740,4 +743,16 @@ takes the full feed width. An inline <a> would shrink-wrap the card.
     text-decoration: none;
     color: inherit;
     display: block;
+}
+
+textarea {
+  width: 100%;
+  padding: 1rem;
+  border-radius: 8px;
+  border-color: #cccccc;
+  box-sizing: border-box;
+  field-sizing: content;
+  resize: none;
+  overflow: hidden;
+  min-height: 2rem;
 }
