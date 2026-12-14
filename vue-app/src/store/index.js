@@ -168,6 +168,9 @@ export default createStore({
     // TODO: the mutations for the add post "page" and the "a post" "page" go
     // here. The add post "page" has to add one post. The "a post" "page" has to
     // fetch one post, update it and delete it.
+    ADD_POST(state,post) {
+        state.posts.unshift(post) // push adds to the end, we want new posts at the top so we use unshift
+    },
 
   },
 
@@ -247,6 +250,14 @@ export default createStore({
     // TODO: the actions for the add post "page" and the "a post" "page" go
     // here. The add post "page" has to create one post. The "a post" "page" has
     // to fetch one post, update it and delete it.
+
+    // { text } is what makes the text valid json
+    // if we remove the body: ... here, it will be rejected (400 bad request)
+    async addPost({ commit, state }, text) {
+        const post = await request('/posts', { method: 'POST', body: { text }, token: state.token })
+        // requesting to add a post returns the json of the post with all details (id, date etc)
+        commit('ADD_POST', post)
+    }
 
   }
 })

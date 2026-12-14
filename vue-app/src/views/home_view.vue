@@ -49,6 +49,7 @@ function onLogout() {
 // TODO: the add post "page" button. It needs the route and the page before it can
 // navigate anywhere.
 function onAddPost() {
+  router.push({ name: 'addpost' })
 }
 
 // TODO: the delete all button. It needs the action before it can empty the feed.

@@ -292,15 +292,22 @@ app.post('/posts', authenticateToken, async (req, res) => {
 
   // created_ts is NOT passed: the column has DEFAULT now(), so the database stamps
   // the date itself. That is why the add post page only sends the body.
-  const { rows } = await pool.query(
-    `INSERT INTO posts (author_id, post_text)
-     VALUES ($1, $2)
-     RETURNING id, post_text AS text, created_ts AS "createdAt", likes,
-               author_id AS "authorId"`,
-    [req.user.id, text.trim()]
-  );
+  try {
+    const { rows } = await pool.query(
+      `INSERT INTO posts (author_id, post_text)
+      VALUES ($1, $2)
+      RETURNING id, post_text AS text, created_ts AS "createdAt", likes,
+                author_id AS "authorId"`,
+      [req.user.id, text.trim()]
+    );
 
-  res.status(201).json(rows[0]);
+    res.status(201).json(rows[0]);
+
+  } catch (err) {
+    console.error('Adding post failed:',err);
+
+    res.status(500).json({ error: 'Failed to add post' });
+  }
 
 });
 
@@ -354,9 +361,8 @@ app.delete('/posts', authenticateToken, async (req, res) => {
   await pool.query('TRUNCATE posts RESTART IDENTITY CASCADE'); // we don't need delete all, since we don't need to rollback, and truncate is faster
   // cascade means if we create any dependent tables (e.g. comments), we delete those too
   // restarts identity starts posting from index 1 again
-
-  res.status(204).end();
-
+  
+  res.status(204).json({ message: 'All posts deleted' });
 });
 
 // POST /posts/reseed, restore default posts (home page "restore default posts" button).
