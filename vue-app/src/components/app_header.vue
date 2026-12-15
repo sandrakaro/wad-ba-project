@@ -7,7 +7,7 @@
  * repeated inside HomeView and SignupView. onMounted when page loads, onUnmounted when clicking on other page so menu disappears.
  */
 
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { asset } from '../utils/assets'
 import { useStore } from 'vuex'
 import { useRouter } from 'vue-router'
@@ -24,6 +24,42 @@ import { useRouter } from 'vue-router'
  */
 const isMenuOpen = ref(false)
 const profileContainer = ref(null)
+const store = useStore()
+const router = useRouter()
+
+// Reactive user state from Vuex with safe fallbacks if a property is missing
+// Creates a computed ref that reads the current user object from the Vuex authUser getter and updates automatically when it changes.
+const authUser = computed(() => store.getters.authUser)
+// Computes the display name using optional chaining (?.) so it won't throw if authUser.value is null; prefers full_name, then name, or falls back to 'User'.
+// Let's say the value is null, then there won't be an error. It will give undefined or in this case 'User'.
+const displayName = computed(() => authUser.value?.full_name || authUser.value?.name || 'User')
+// Computes the user's email safely, falling back to an empty string '' if missing.
+const displayEmail = computed(() => authUser.value?.email || '')
+
+// Fetches missing profile details from GET /auth/me when the user is logged in
+async function syncCurrentUser() {
+  const token = store.state.token || localStorage.getItem('token') // Reads the JWT from Vuex state first, falling back to localStorage.
+  if (!token) return // Exits early if there is no token because /auth/me requires authentication.
+  if (authUser.value?.full_name && authUser.value?.email) return // Skips the network request if both full_name and email are already loaded.
+
+  try {
+    const res = await fetch('http://localhost:3000/auth/me', {
+      headers: { Authorization: 'Bearer ' + token } // Attaches the JWT in the standard Authorization: Bearer <token> header.
+    })
+    if (!res.ok) return
+    const dbUser = await res.json() // Parses the JSON response body ({ id, full_name, email }).
+    const mergedUser = { ...(authUser.value || {}), ...dbUser } // Creates a new object combining any existing user fields with the fresh fields from the database (dbUser overwrites matching keys).
+    store.commit('SET_AUTH', { token, user: mergedUser }) // Commits the SET_AUTH mutation so Vuex state holds the updated token and user.
+    localStorage.setItem('user', JSON.stringify(mergedUser)) // Persists the merged user object as a JSON string in localStorage across page reloads.
+  } catch (err) {
+    console.error('Failed to sync current user:', err)
+  }
+}
+
+// Runs syncCurrentUser immediately on mount and whenever login state changes
+watch(() => store.getters.isLoggedIn, (loggedIn) => {
+  if (loggedIn) syncCurrentUser()
+}, { immediate: true })
 
 function toggleMenu() {
   isMenuOpen.value = !isMenuOpen.value
@@ -61,8 +97,6 @@ const profileIcon = asset('res/images/profile.png')
  * logging out would clear the token but leave the user staring at the home page
  * until they click something.
  */
-const store = useStore()
-const router = useRouter()
 
 function onLogout() {
 store.dispatch('logout')
@@ -112,15 +146,14 @@ router.push({ name: 'login' })
              class name, the value decides whether it is added. This is the whole
              replacement for the classList.toggle() from Homework 2. -->
         <div class="dropdown-content" :class="{ show: isMenuOpen }">
-
-          <a href="#">John Doe</a>
-
-          <a href="#">john.doe@ut.ee</a>
-
-          <!-- A real handler now, not a link to the signup page. .prevent stops
-          the href="#" from jumping to the top of the page. -->
-          <a href="#" @click.prevent="onLogout">logout</a>
-
+          <template v-if="store.getters.isLoggedIn">
+            <a href="#" @click.prevent>{{ displayName }}</a>
+            <a href="#" @click.prevent>{{ displayEmail }}</a>
+            <a href="#" @click.prevent="onLogout">logout</a>
+          </template>
+          <template v-else>
+            <RouterLink to="/login">Login</RouterLink>
+          </template>
         </div>
       </div>
     </nav>

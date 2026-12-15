@@ -165,12 +165,42 @@ export default createStore({
       state.posts = posts
     },
 
-    // TODO: the mutations for the add post "page" and the "a post" "page" go
+    // The mutations for the add post "page" and the "a post" "page" are
     // here. The add post "page" has to add one post. The "a post" "page" has to
     // fetch one post, update it and delete it.
     ADD_POST(state,post) {
         state.posts.unshift(post) // push adds to the end, we want new posts at the top so we use unshift
     },
+
+    /**
+     * Inserts a post into state.posts or updates it in place if a post with
+     * the same id already exists. Normalizes field names so components always
+     * see consistent `text` and `createdAt` properties regardless of whether the
+     * payload uses camelCase or database snake_case (`post_text`, `created_ts`).
+     */
+    UPSERT_POST(state, post) {
+      const normalized = {
+        ...post, // Copies all existing properties from post into normalized
+        text: post.text ?? post.post_text ?? '', // Uses post.text if present, otherwise falls back to post.post_text (SQL column name), or an empty string '' if both are null or undefined.
+        createdAt: post.createdAt ?? post.created_ts // Uses post.createdAt if present, otherwise falls back to post.created_ts (SQL column name).
+      }
+      // Look up by id so updating an existing post replaces that entry rather than creating a duplicate card in the feed.
+      const index = state.posts.findIndex(p => p.id === normalized.id) // Searches state.posts for an item with the same id and returns its array index (or -1 if not found).
+      if (index !== -1) {
+        state.posts[index] = normalized // Replaces the existing post at index with the updated normalized post.
+      } else {
+        state.posts.push(normalized) // Appends the new normalized post to the end of state.posts.
+      }
+    },
+
+    /**
+     * Removes a single post from state.posts by id after the backend confirms
+     * deletion. Using filter returns a new array without mutating in place.
+     */
+    DELETE_POST(state, postId) {
+      // Replaces state.posts with a new array containing every post whose id does not equal postId.
+      state.posts = state.posts.filter(p => p.id !== postId) 
+    }
 
   },
 
@@ -247,7 +277,7 @@ export default createStore({
         commit('SET_POSTS', posts)
     },
 
-    // TODO: the actions for the add post "page" and the "a post" "page" go
+    // The actions for the add post "page" and the "a post" "page" are
     // here. The add post "page" has to create one post. The "a post" "page" has
     // to fetch one post, update it and delete it.
 
@@ -257,7 +287,57 @@ export default createStore({
         const post = await request('/posts', { method: 'POST', body: { text }, token: state.token })
         // requesting to add a post returns the json of the post with all details (id, date etc)
         commit('ADD_POST', post)
-    }
+    },
+
+    /**
+     * Fetches a single post by id from the backend API (row 11).
+     * Normalizes the response fields, stores the post in Vuex via UPSERT_POST,
+     * and returns it so post_view.vue can populate its edit input.
+     */
+    async fetchPost({ commit, state }, postId) {
+      // Sends a GET /posts/:id request with the user's JWT token and waits for the parsed response.
+      const data = await request(`/posts/${postId}`, { token: state.token })
+      const normalized = {
+        ...data, // Copies all fields from data.
+        text: data.text ?? data.post_text ?? '', // Ensures text is populated from text, post_text, or ''.
+        createdAt: data.createdAt ?? data.created_ts // Ensures createdAt is populated from createdAt or created_ts.
+      }
+      commit('UPSERT_POST', normalized) // Commits UPSERT_POST so the fetched post is stored/updated in state.posts.
+      return normalized
+    },
+
+    /**
+     * Updates an existing post's text on the backend via PUT /posts/:id (row 12).
+     * Falls back to the submitted `text` if the response omits it, commits the
+     * updated post to the store, and returns the normalized post object.
+     */
+    async updatePost({ commit, state }, { id, text }) {
+      const data = await request(`/posts/${id}`, { // Sends an API request to /posts/:id.
+        method: 'PUT',
+        body: { text }, // Sends { text } as the JSON request body.
+        token: state.token // Attaches the JWT Authorization header via request().
+      })
+      // Starts normalizing the updated post response.
+      const normalized = {
+        ...data, // Copies all properties returned by the server.
+        text: data.text ?? data.post_text ?? text, // Uses data.text, then data.post_text, or falls back to the text argument that was just sent.
+        createdAt: data.createdAt ?? data.created_ts // Ensures createdAt is set from createdAt or created_ts.
+      }
+      commit('UPSERT_POST', normalized) // Updates the post in Vuex state.posts.
+      return normalized
+    },
+
+    /**
+     * Permanently deletes a post on the backend via DELETE /posts/:id (row 13)
+     * and then removes it from state.posts so the feed stays in sync.
+     */
+    async deletePost({ commit, state }, postId) {
+      await request(`/posts/${postId}`, { // Sends a request to /posts/:id and waits for it to finish.
+        method: 'DELETE',
+        token: state.token // Passes the JWT token for authentication.
+      })
+      commit('DELETE_POST', postId) // Removes the deleted post from Vuex state.posts.
+    },
 
   }
 })
