@@ -751,7 +751,7 @@ textarea {
   border-radius: 8px;
   border-color: #cccccc;
   box-sizing: border-box;
-  field-sizing: content;
+  field-sizing: content; /* resizes the box according to input size (new css so only works in modern browsers) */
   resize: none;
   overflow: hidden;
   min-height: 2rem;
