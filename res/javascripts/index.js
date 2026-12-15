@@ -213,3 +213,61 @@ async function loadPosts() {
 }
 
 loadPosts();
+
+/**
+ * Fetches the currently authenticated user's profile from the backend API
+ * using the stored JWT and populates the header dropdown menu. Also wires up
+ * the logout button to clear stored auth state and redirect to login.
+ */
+async function loadUserProfile() {
+    // Let's get the elements
+    const nameEl = document.getElementById("dropdownName");
+    const emailEl = document.getElementById("dropdownEmail");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const token = localStorage.getItem("token");
+
+    // If there are none, we can't do anything
+    if (!nameEl || !emailEl) return;
+
+    // If the user isn't logged in
+    if (!token) {
+        nameEl.textContent = "Not logged in";
+        emailEl.textContent = "";
+        return;
+    }
+
+    try {
+        // Send the Bearer token so the backend middleware can identify the user.
+        const res = await fetch("http://localhost:3000/auth/me", {
+            headers: {
+                "Authorization": "Bearer " + token
+            }
+        });
+
+        if (!res.ok) {
+            throw new Error("HTTP " + res.status);
+        }
+
+        // Parse the user record and update the dropdown labels safely via textContent.
+        const user = await res.json();
+        nameEl.textContent = user.full_name || "User";
+        emailEl.textContent = user.email || "";
+    } catch (err) {
+        console.error("Failed to load user profile:", err);
+        nameEl.textContent = "Error loading user";
+        emailEl.textContent = "";
+    }
+
+    // Clear auth data from localStorage and return to the login page on logout.
+    if (logoutBtn) {
+        logoutBtn.addEventListener("click", (event) => {
+            event.preventDefault();
+            localStorage.removeItem("token");
+            localStorage.removeItem("user");
+            window.location.href = "login.html";
+        });
+    }
+}
+
+// Let's finally load the user profile after loading posts.
+loadUserProfile();

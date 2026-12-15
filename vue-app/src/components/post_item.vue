@@ -79,7 +79,7 @@ const formattedDate = computed(() =>
 
 <template>
   <!--
-    TODO: this should link to the "a post" "page". It is a plain path and not a
+    This should link to the "a post" "page". It is a plain path and not a
     named route on purpose. RouterLink THROWS when a named route is missing, and
     because that happens during render, the feed renders empty with only a console
     error. A plain path only logs a warning.

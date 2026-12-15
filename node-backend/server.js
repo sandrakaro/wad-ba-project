@@ -232,6 +232,27 @@ app.post('/auth/login', async (req, res) => {
 
 });
 
+// Registers an HTTP GET route at /auth/me, runs the authenticateToken middleware first to verify the JWT and set req.user, 
+// and defines an async handler receiving req (request) and res (response).
+app.get('/auth/me', authenticateToken, async (req, res) => {
+  try {
+    const { rows } = await pool.query( // Runs a parameterized SQL query against PostgreSQL via pool and destructures the returned rows array.
+      'SELECT id, full_name, email FROM users WHERE id = $1',
+      [req.user.id] // Supplies the authenticated user's id (from the verified JWT payload) as parameter $1.
+    );
+
+    if (rows.length === 0) { // Checks whether no matching user record was found in the database.
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    // Sends HTTP 200 OK with the first (and only) user row as a JSON object.
+    res.json(rows[0]);
+  } catch (err) {
+    console.error('Fetching current user failed:', err);
+    res.status(500).json({ error: 'Failed to fetch current user' });
+  }
+});
+
 // ------------------- Posts CRUD -------------------
 // Every route below is protected: without a valid Bearer token the middleware
 // answers 401 and the handler never runs.
