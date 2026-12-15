@@ -121,12 +121,7 @@ router.push({ name: 'login' })
         <RouterLink to="/" class="nav-link">Home</RouterLink>
 
         <!-- Just a vertical line to separate the two links. -->
-        <span class="divider">|</span>
-        <!-- v-if, not CSS: when logged in the login page is unreachable anyway
-        (the guard redirects), so showing the link would be a dead end. -->
-        <RouterLink v-if="!store.getters.isLoggedIn" to="/login" class="nav-link">Login</RouterLink>
-        <RouterLink v-else to="/signup" class="nav-link">Sign up</RouterLink>
-        
+        <!-- this is where login and signup links would go if we wanted them in nav -->
         <span class="divider">|</span>
         <RouterLink to="/contactus" class="nav-link">Contact us</RouterLink>
 
